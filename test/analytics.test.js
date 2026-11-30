@@ -52,6 +52,9 @@ test('visits, conversions and PDF downloads reach the dashboard', async () => {
   await hit({ p: '/', r: '' }, { 'cf-ipcountry': 'US', 'cf-region': 'California', 'cf-connecting-ip': '2.2.2.2' });
   await hit({ p: '/', r: '' }, { 'user-agent': 'Googlebot/2.1', 'cf-connecting-ip': '3.3.3.3' }); // ignored
   await hit({ p: '/', r: '' }, { 'cf-connecting-ip': '4.4.4.4', Origin: 'https://evil.example' }); // ignored
+  // pages opened by bots that run a browser: a load, never a view
+  for (const ip of ['5.5.5.1', '5.5.5.2', '5.5.5.3']) await hit({ e: 'load', p: '/rmvb-to-wtv' }, { 'cf-connecting-ip': ip });
+  await hit({ e: 'load', p: '/png-to-webp' }, { 'cf-connecting-ip': '1.1.1.1' });
   const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#f00' } }).png().toBuffer();
   const fd = new FormData();
   fd.append('file', new Blob([png], { type: 'image/png' }), 'a.png');
@@ -72,6 +75,7 @@ test('visits, conversions and PDF downloads reach the dashboard', async () => {
   assert.strictEqual(tile('PDF downloads'), '1', 'one PDF download');
   assert.strictEqual(tile('Used a tool'), '2', 'two people used a tool');
   assert.match(html, /<b>2 people<\/b> visited today so far/);
+  assert.match(html, /<b>3<\/b> bots \(opened pages/, 'loads without a person are shown apart');
   assert.match(html, /US visitors by state[^]*?California/, 'US state from cf-region');
   assert.match(html, /class="ad-src">[^]*?Google</);
   assert.match(html, /Converted PNG \u2192 WEBP/);

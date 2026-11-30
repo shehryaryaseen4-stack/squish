@@ -139,7 +139,8 @@ function mount(app, { pages, baseOf }) {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     const origin = req.get('origin');
     if (origin) { try { if (new URL(origin).host !== req.get('host')) return res.status(204).end(); } catch { return res.status(204).end(); } }
-    if (b.e === 'pdf' || b.e === 'combine') analytics.event(req, b.e, { p: b.p, d: b.d });
+    if (b.e === 'load') analytics.pageLoad(req);
+    else if (b.e === 'pdf' || b.e === 'combine') analytics.event(req, b.e, { p: b.p, d: b.d });
     else if (b.e === 'tool') { if (BROWSER_TOOLS.has(b.d)) analytics.event(req, 'tool', { pair: b.d, p: b.p }); }
     else analytics.pageview(req, b, req.get('host'));
     res.set('Cache-Control', 'no-store').status(204).end();

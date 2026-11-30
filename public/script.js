@@ -50,9 +50,21 @@
       }
     } catch (_) { /* never let counting break the page */ }
   };
-  if (!/^Page not found/.test(document.title)) {
+  // A visit counts once there is a sign of a person: a scroll, mouse movement, tap or key. Bots
+  // that open pages in a real browser (scrapers, SEO crawlers) do none of these, so they are only
+  // counted as "page loads" and kept out of the visitor numbers.
+  if (!/^Page not found/.test(document.title) && !navigator.webdriver) {
     let utm = null; try { utm = new URLSearchParams(location.search).get("utm_source"); } catch (_) { /* old browser */ }
-    track({ p: location.pathname, r: document.referrer, u: utm || undefined });
+    track({ e: "load", p: location.pathname });
+    const evs = ["pointermove", "pointerdown", "scroll", "wheel", "touchstart", "keydown"];
+    let moves = 0, sent = false;
+    const human = (ev) => {
+      if (sent || (ev.type === "pointermove" && ++moves < 3)) return;
+      sent = true;
+      evs.forEach((t) => window.removeEventListener(t, human, true));
+      track({ p: location.pathname, r: document.referrer, u: utm || undefined });
+    };
+    evs.forEach((t) => window.addEventListener(t, human, { capture: true, passive: true }));
   }
   window.addEventListener("pe:exported", () => track({ e: "pdf", p: location.pathname }));
   window.addEventListener("pt:done", (e) => track({ e: "tool", p: location.pathname, d: e.detail }));

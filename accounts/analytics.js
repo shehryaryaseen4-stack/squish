@@ -40,6 +40,7 @@ function load() {
   for (const [day, b] of Object.entries(db.days)) {
     if (b.vis) sets.set(day, new Set(b.vis));
     if (b.avis) sets.set(`${day}:act`, new Set(b.avis));
+    if (b.lvis) sets.set(`${day}:load`, new Set(b.lvis));
     if (b.hvis) b.hvis.forEach((arr, h) => arr && sets.set(`${day}:${h}`, new Set(arr)));
   }
   return db;
@@ -52,8 +53,9 @@ function saveNow() {
     if (day === today) {
       b.vis = [...(sets.get(day) || [])];
       b.avis = [...(sets.get(`${day}:act`) || [])];
+      b.lvis = [...(sets.get(`${day}:load`) || [])];
       b.hvis = Array.from({ length: 24 }, (_, h) => [...(sets.get(`${day}:${h}`) || [])]);
-    } else { delete b.vis; delete b.hvis; delete b.avis; sets.delete(day); sets.delete(`${day}:act`); for (let h = 0; h < 24; h++) sets.delete(`${day}:${h}`); }
+    } else { delete b.vis; delete b.hvis; delete b.avis; delete b.lvis; sets.delete(day); sets.delete(`${day}:act`); sets.delete(`${day}:load`); for (let h = 0; h < 24; h++) sets.delete(`${day}:${h}`); }
   }
   const cut = store.dayOf(Date.now() - KEEP_DAYS * 864e5);
   for (const day of Object.keys(db.days)) if (day < cut) delete db.days[day];
@@ -149,6 +151,8 @@ function pageview(req, body, host) {
   b.views += 1; b.hours[hour][0] += 1;
   bump(b.pages, p);
   const first = seen(day, hour, v, b);
+  const lo = sets.get(`${day}:load`);
+  if (lo && lo.delete(v)) b.bots = Math.max(0, (b.bots || 0) - 1);
   const cc = countryOf(req), dev = deviceOf(ua);
   if (first) {
     bump(b.countries, cc || '??'); bump(b.devices, dev);
@@ -165,6 +169,18 @@ function pageview(req, body, host) {
   live.set(v, now);
   save();
   return true;
+}
+
+// A page opened in a browser, before any sign of a person (see public/script.js). Loads that never
+// become a page view are bots that run a real browser; the dashboard shows them apart.
+function pageLoad(req) {
+  if (BOT.test(req.get('user-agent') || '')) return;
+  const day = store.today(), b = bucket(day), v = visitorOf(req);
+  if ((sets.get(day) || new Set()).has(v)) return; // a person already seen today
+  let s = sets.get(`${day}:load`); if (!s) sets.set(day + ':load', (s = new Set()));
+  if (s.has(v)) return;
+  s.add(v); b.bots = (b.bots || 0) + 1;
+  save();
 }
 
 // Things people do: 'convert' / 'compress' (server side), 'pdf' (editor download), 'combine'
@@ -201,11 +217,11 @@ function previous(range) {
 }
 function totals(from, to) {
   const d = load();
-  const t = { views: 0, visitors: 0, actors: 0, events: {} };
+  const t = { views: 0, visitors: 0, actors: 0, bots: 0, events: {} };
   for (let i = from; i >= to; i--) {
     const b = d.days[store.dayOf(Date.now() - i * 864e5)];
     if (!b) continue;
-    t.views += b.views; t.visitors += b.visitors; t.actors += b.actors || 0;
+    t.views += b.views; t.visitors += b.visitors; t.actors += b.actors || 0; t.bots += b.bots || 0;
     for (const [k, n] of Object.entries(b.events)) t.events[k] = (t.events[k] || 0) + n;
   }
   return t;
@@ -215,12 +231,12 @@ function summary(range) {
   const [from, to] = RANGES[range] || RANGES.today;
   const days = [];
   for (let i = from; i >= to; i--) days.push(store.dayOf(Date.now() - i * 864e5));
-  const sum = { views: 0, visitors: 0, actors: 0, hours: Array.from({ length: 24 }, () => [0, 0]), byDay: [], pages: {}, landings: {}, sources: {}, refs: {}, countries: {}, regions: {}, devices: {}, pairs: {}, events: {} };
+  const sum = { views: 0, visitors: 0, actors: 0, bots: 0, hours: Array.from({ length: 24 }, () => [0, 0]), byDay: [], pages: {}, landings: {}, sources: {}, refs: {}, countries: {}, regions: {}, devices: {}, pairs: {}, events: {} };
   for (const day of days) {
     const b = d.days[day];
     sum.byDay.push([day, b ? b.visitors : 0, b ? b.views : 0, b ? Object.values(b.events).reduce((a, n) => a + n, 0) : 0]);
     if (!b) continue;
-    sum.views += b.views; sum.visitors += b.visitors; sum.actors += b.actors || 0;
+    sum.views += b.views; sum.visitors += b.visitors; sum.actors += b.actors || 0; sum.bots += b.bots || 0;
     b.hours.forEach(([vw, vs], h) => { sum.hours[h][0] += vw; sum.hours[h][1] += vs; });
     for (const k of ['pages', 'landings', 'sources', 'refs', 'countries', 'regions', 'devices', 'pairs', 'events']) for (const [key, n] of Object.entries(b[k] || {})) sum[k][key] = (sum[k][key] || 0) + n;
   }
@@ -234,4 +250,4 @@ function summary(range) {
   return sum;
 }
 
-module.exports = { pageview, event, summary, liveCount, sourceOf, deviceOf, channelOf, RANGES, flush: () => { if (timer && db) saveNow(); }, _reset: () => { db = null; live.clear(); sets.clear(); } };
+module.exports = { pageview, pageLoad, event, summary, liveCount, sourceOf, deviceOf, channelOf, RANGES, flush: () => { if (timer && db) saveNow(); }, _reset: () => { db = null; live.clear(); sets.clear(); } };
