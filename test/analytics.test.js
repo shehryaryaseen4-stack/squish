@@ -75,7 +75,7 @@ test('visits, conversions and PDF downloads reach the dashboard', async () => {
   assert.strictEqual(tile('PDF downloads'), '1', 'one PDF download');
   assert.strictEqual(tile('Used a tool'), '2', 'two people used a tool');
   assert.match(html, /<b>2 people<\/b> visited today so far/);
-  assert.match(html, /<b>3<\/b> bots \(opened pages/, 'loads without a person are shown apart');
+  assert.match(html, /<b>3<\/b> bots \(opened pages but never moved/, 'loads without a person are shown apart');
   assert.match(html, /US visitors by state[^]*?California/, 'US state from cf-region');
   assert.match(html, /class="ad-src">[^]*?Google</);
   assert.match(html, /Converted PNG \u2192 WEBP/);

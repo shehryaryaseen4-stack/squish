@@ -50,16 +50,24 @@
       }
     } catch (_) { /* never let counting break the page */ }
   };
-  // A visit counts once there is a sign of a person: a scroll, mouse movement, tap or key. Bots
-  // that open pages in a real browser (scrapers, SEO crawlers) do none of these, so they are only
-  // counted as "page loads" and kept out of the visitor numbers.
-  if (!/^Page not found/.test(document.title) && !navigator.webdriver) {
+  // A visit counts once there is a sign of a person: the mouse really moving, a tap, a click or a
+  // key. Scrolling alone does not count (scrapers scroll pages to load them). Bots that open pages
+  // in a real browser (scrapers, SEO crawlers) are only counted as "page loads" and kept out of
+  // the visitor numbers.
+  if (!/^Page not found/.test(document.title) && !navigator.webdriver && window.outerWidth > 0) {
     let utm = null; try { utm = new URLSearchParams(location.search).get("utm_source"); } catch (_) { /* old browser */ }
     track({ e: "load", p: location.pathname });
-    const evs = ["pointermove", "pointerdown", "scroll", "wheel", "touchstart", "keydown"];
-    let moves = 0, sent = false;
+    const evs = ["pointermove", "pointerdown", "touchstart", "keydown"];
+    const t0 = Date.now();
+    let moves = 0, dist = 0, lx = -1, ly = -1, sent = false;
     const human = (ev) => {
-      if (sent || (ev.type === "pointermove" && ++moves < 3)) return;
+      if (sent || !ev.isTrusted) return;
+      if (ev.type === "pointermove") {
+        if (ev.pointerType && ev.pointerType !== "mouse" && ev.pointerType !== "pen") return;
+        if (lx >= 0) dist += Math.abs(ev.clientX - lx) + Math.abs(ev.clientY - ly);
+        lx = ev.clientX; ly = ev.clientY;
+        if (++moves < 4 || dist < 30 || Date.now() - t0 < 600) return;
+      }
       sent = true;
       evs.forEach((t) => window.removeEventListener(t, human, true));
       track({ p: location.pathname, r: document.referrer, u: utm || undefined });

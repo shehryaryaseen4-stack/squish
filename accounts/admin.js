@@ -294,7 +294,7 @@ function dashboard({ users, daily, path, store, stats, range = 'today', accounts
     <div class="ad-live" title="People with the site open in the last 5 minutes"><i class="ad-live-dot"></i><b>${fmt(S.live)}</b> on the site right now</div>
     <h1>${range === 'today' ? 'Today at a glance' : `${RANGE_LABELS.find(([k]) => k === range)[1]} at a glance`}</h1>
     <p>${lines.join(' ')}</p>
-    ${S.bots ? `<p class="ad-bots" title="Visitors who opened pages in a browser but never scrolled, moved the mouse, tapped or typed: scrapers, SEO tools and other bots. They are not counted as visitors.">${ico('eye')}<b>${fmt(S.bots)}</b> ${S.bots === 1 ? 'bot' : 'bots'} (opened pages but never scrolled, moved the mouse or tapped) ${S.bots === 1 ? 'was' : 'were'} left out of these numbers.</p>` : ''}
+    ${S.bots ? `<p class="ad-bots" title="Visitors who opened pages in a browser but never moved the mouse, tapped or typed (scrolling alone does not count): scrapers, SEO tools and other bots. They are not counted as visitors.">${ico('eye')}<b>${fmt(S.bots)}</b> ${S.bots === 1 ? 'bot' : 'bots'} (opened pages but never moved the mouse, tapped or typed) ${S.bots === 1 ? 'was' : 'were'} left out of these numbers.</p>` : ''}
   </section>
   <div class="ad-tiles">
     ${tile('people', 'Visitors', fmt(S.visitors), delta(S.visitors, P.visitors, prevText), 'Different people who opened the site. Each person counts once a day.')}
