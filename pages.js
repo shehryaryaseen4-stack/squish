@@ -301,10 +301,11 @@ function picker(label, groups, { current, align = '', role = '', dataFmt = false
 }
 
 // ----------------------------------------------------------------- header --
-// The Tools mega menu lists every format (about 900 elements, ~7 KB gzipped). Every page carries it
-// in full, so it opens instantly and never depends on a second request (an on-demand copy from
-// /menu.html could be held back by a CDN or browser cache). topbar(false) still gives the lazy
-// version for pages that want a smaller header.
+// The Tools mega menu lists every format (about 300 links, ~60 KB of HTML). Pages load it from
+// /menu.html when the menu is first hovered, focused or opened: carried in full it put 350 links in
+// the header of every page, which made pages heavy and spread their link weight thin. The URL
+// carries a hash of the menu, so a cached copy is never out of date. topbar(true) still gives the
+// full version.
 let megaCache = null, megaVersion = null;
 function megaMenu() {
   if (megaCache) return megaCache;
@@ -393,16 +394,16 @@ function footer() {
   if (!knownPaths) knownPaths = new Set(allPaths());
   const name = (x) => (APP_BY_SLUG.has(x.slice(1)) ? APP_BY_SLUG.get(x.slice(1)).name : toolName(x));
   const list = (paths) => paths.filter((x) => knownPaths.has(x)).map((x) => `<li>${link(x, esc(name(x)))}</li>`).join('');
-  const pdf = `<div><h4>PDF tools</h4><ul>${list(['/edit-pdf', '/merge-pdf', '/split-pdf', '/compress-pdf', '/sign-pdf', '/protect-pdf', '/unlock-pdf', '/ocr-pdf', '/resume-maker'])}<li>${link('/pdf-tools', 'All PDF tools')}</li></ul></div>`;
+  const pdf = `<div><h2>PDF tools</h2><ul>${list(['/edit-pdf', '/merge-pdf', '/split-pdf', '/compress-pdf', '/sign-pdf', '/protect-pdf', '/unlock-pdf', '/ocr-pdf', '/resume-maker'])}<li>${link('/pdf-tools', 'All PDF tools')}</li></ul></div>`;
   return `<footer class="site-footer"><div class="footer-inner footer-6">
     <div class="footer-brand">${BRAND_LINK}
       <p>Free online file converter. ${LIVE_COUNT.toLocaleString('en-US')} conversions across ${LIVE_CAT_NAMES.length} categories, free and without sign-up.</p>
       <ul class="footer-company">${[['/about', 'About'], ['/guides', 'Guides'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Use'], ['/contact', 'Contact']].map(([h, t]) => `<li>${link(h, t)}</li>`).join('')}${CONTACT_EMAIL ? `<li>${mailLink}</li>` : ''}</ul></div>
-    <div><h4>Converters</h4><ul>${cats}</ul></div>
-    <div><h4>Popular</h4><ul>${pop}</ul></div>
+    <div><h2>Converters</h2><ul>${cats}</ul></div>
+    <div><h2>Popular</h2><ul>${pop}</ul></div>
     ${pdf}
-    <div><h4>Image tools</h4><ul>${list(FOOTER_IMAGE)}</ul></div>
-    <div><h4>Video &amp; more</h4><ul>${list(FOOTER_MORE)}<li>${link('/converters', 'All formats')}</li></ul></div>
+    <div><h2>Image tools</h2><ul>${list(FOOTER_IMAGE)}</ul></div>
+    <div><h2>Video &amp; more</h2><ul>${list(FOOTER_MORE)}<li>${link('/converters', 'All formats')}</li></ul></div>
   </div>${trustbox()}<div class="footer-bottom">&copy; ${new Date().getFullYear()} ${SITE}. Files are deleted as soon as they are converted.</div></footer>`;
 }
 
@@ -642,7 +643,7 @@ const FEATURES = () => [
   ['gift', 'Free, no sign-up', 'No account, no watermark, no email. Convert many files at once and download them together as a ZIP.'],
 ];
 
-const featuresHtml = () => `<section class="features">${FEATURES().map(([ic, t, d]) =>
+const featuresHtml = () => `<section class="features" aria-labelledby="why-h"><h2 class="sr-only" id="why-h">Why Flipit Free</h2>${FEATURES().map(([ic, t, d]) =>
   `<div class="feature">${icon(ic, 'feature-ico')}<h3>${t}</h3><p>${d}</p></div>`).join('')}</section>`;
 
 function categoryCards() {
@@ -677,7 +678,7 @@ function baseFields(base, urlPath, title, desc, extra) {
   return {
     TITLE: esc(title), META_DESC: esc(desc), ROBOTS: 'index, follow, max-image-preview:large, max-snippet:-1', URL: url,
     CANONICAL_TAG: `<link rel="canonical" href="${url}">`,
-    TOPBAR: topbar(true), FOOTER: footer(), DEFAULT_FORMAT: 'auto', REVIEW_ATTR: REVIEW_URL ? ` data-review="${esc(REVIEW_URL)}" data-review-site="${esc(REVIEW_SITE)}"` : '', JSONLD: '{}', TOOL: '', CONTENT: '', RELATED: '', BODY: '', PRIVACY: PRIVACY_SERVER, SCRIPTS: '',
+    TOPBAR: topbar(), FOOTER: footer(), DEFAULT_FORMAT: 'auto', REVIEW_ATTR: REVIEW_URL ? ` data-review="${esc(REVIEW_URL)}" data-review-site="${esc(REVIEW_SITE)}"` : '', JSONLD: '{}', TOOL: '', CONTENT: '', RELATED: '', BODY: '', PRIVACY: PRIVACY_SERVER, SCRIPTS: '',
     CSS_V: seo.ASSET_V.css, JS_V: seo.ASSET_V.js,
     _url: url, _title: esc(title), _desc: esc(desc), _image: `${base}/og/${ogKey(urlPath)}.png`, _noindex: false,
     ...extra,
@@ -1653,7 +1654,7 @@ function homePage(base) {
   const desc = `Free online file converter for video, audio, images, documents, ebooks, archives and fonts. ${LIVE_COUNT.toLocaleString('en-US')} conversions, batch upload, no sign-up.`;
   const faq = [...FAQ_CATALOG, ...FAQ_COMMON];
   return renderPage(PAGE_TPL, baseFields(base, '/', title, desc, {
-    TOPBAR: topbar(true),
+    TOPBAR: topbar(),
     JSONLD: graph(base, '/', `${SITE} File Converter`, desc, faq, [['Home', '/']], { features: TOOL_FEATURES }),
     HERO: hero({ h1: 'File Converter', search: siteSearch(),
       intro: `${SITE} is an online file converter. We support ${LIVE_COUNT.toLocaleString('en-US')} conversions between audio, video, document, ebook, archive, image, spreadsheet, presentation and font formats. To get started, choose your formats or use the button below to select files from your computer.`,
@@ -2138,8 +2139,27 @@ function sitemap(base) {
 }
 
 const robots = (base) => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${base}/sitemap.xml\n`;
+// /llms.txt (llmstxt.org): a plain summary of the site for AI assistants and AI search, with the
+// pages that matter most. Every link in it is a real, indexed page.
+function llmsTxt(base) {
+  if (!knownPaths) knownPaths = new Set(allPaths());
+  const plain = (t) => String(t).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&rarr;/g, 'to').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  const line = (p, label, note) => (knownPaths.has(p) ? `- [${plain(label)}](${base}${p})${note ? `: ${plain(note)}` : ''}` : null);
+  const block = (title, rows) => { const r = rows.filter(Boolean); return r.length ? `## ${title}\n\n${r.join('\n')}\n` : ''; };
+  return [
+    `# ${SITE}\n`,
+    `> Free online file converter and PDF toolkit. ${LIVE_COUNT.toLocaleString('en-US')} conversions work today across documents, images, audio, video, ebooks, archives and fonts. No sign-up, no watermark; uploaded files are deleted as soon as the conversion is finished.\n`,
+    'Everything runs in the browser or on our own server with open-source engines (libvips, FFmpeg, LibreOffice, Ghostscript, Tesseract, Pandoc, Calibre, Inkscape). Every tool is free to use, with a size limit per file.\n',
+    block('PDF tools', pdfGroups().flatMap(([, items]) => items).map(([p, label]) => line(p, label))),
+    block('Popular conversions', POPULAR.map(([f, t]) => line(pairPath(f, t), `${F(f).label} to ${F(t).label}`))),
+    block('Image, video and document tools', MENU_APPS.map((t) => line(`/${t.slug}`, t.name))),
+    block('Converters by file type', CATS.map((c) => line(categoryPath(c.id), c.converterName))),
+    block('Guides', ARTICLES.map((a) => line(articlePath(a.slug), a.h1, a.desc))),
+    block('About', [line('/about', 'About Flipit Free'), line('/contact', 'Contact'), line('/privacy', 'Privacy policy'), line('/terms', 'Terms of use'), line('/converters', 'All formats and converters')]),
+  ].filter(Boolean).join('\n');
+}
 
 module.exports = {
   megaMenu, PDF_TOOLS, resolvePdfTool, APPS, resolveApp, searchIndex,
   ACCOUNTS, authPage, accountPage, authDonePage, resolveFriendly, friendlies,
-  editorPage, PDF_EDITOR, PDF_AI, TRUSTBOX, EDITOR_LANDINGS, homePage, resolveGuide, hubPage, notFoundPage, resolvePair, resolveCompress, resolveConverter, resolveInfo, ogSpec, sitemap, robots, allPaths, adsTxt, ADS_ENABLED: !!ADS_CLIENT };
+  editorPage, PDF_EDITOR, PDF_AI, TRUSTBOX, EDITOR_LANDINGS, homePage, resolveGuide, hubPage, notFoundPage, resolvePair, resolveCompress, resolveConverter, resolveInfo, ogSpec, sitemap, robots, llmsTxt, allPaths, adsTxt, ADS_ENABLED: !!ADS_CLIENT };

@@ -67,7 +67,9 @@ test('category and format pages exist for everything in the catalogue', () => {
 });
 
 test('the Tools menu lists every category and links every format', () => {
-  const html = pages.homePage(BASE);
+  // the menu is loaded from /menu.html; without JavaScript the header still links /converters
+  assert.ok(pages.homePage(BASE).includes('href="/converters"'));
+  const html = pages.megaMenu();
   for (const c of registry.getCategories()) assert.ok(html.includes(`>${c.converterName}<`), c.converterName);
   for (const f of registry.getFormats()) assert.ok(html.includes(`href="/${f.id}-converter"`), f.id);
   for (const c of registry.getConverters({ ...ANY, type: 'compress' })) assert.ok(html.includes(`href="${c.route}"`), c.route);

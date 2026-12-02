@@ -171,12 +171,13 @@ test('rare conversions still work but are left out of the index; popular ones ar
   assert.ok(rare > 1500, `only ${rare} pages left out`);
 });
 
-test('every page carries the full Tools menu, like the home page', () => {
-  assert.match(pages.homePage(BASE), /class="fmt-panel mega/);
+test('pages load the Tools menu on demand, from a versioned URL, and keep their header light', async () => {
   for (const p of ['/jpg-to-png', '/compress-video', '/merge-pdf', '/png-converter', '/guides']) {
     const html = fetchPath(p).html;
-    assert.match(html, /class="fmt-panel mega/, p);
-    assert.doesNotMatch(html, /data-lazy=/, p);
+    assert.doesNotMatch(html, /class="fmt-panel mega/, p);
+    assert.match(html, /data-lazy="\/menu\.html\?v=[0-9a-f]{10}"/, p);
+    const header = html.slice(0, html.indexOf('<main'));
+    assert.ok((header.match(/<a\s/g) || []).length < 100, `${p}: too many links in the header`);
   }
   assert.match(pages.megaMenu(), /^<div class="fmt-panel mega/);
 });
@@ -213,4 +214,24 @@ test('every guide in content/ is for a live, indexed conversion', () => {
     assert.ok(inMap.has(p), `${p} has a guide but is not indexed`);
     assert.match(fetchPath(p).html, /<h2>Why convert /, p);
   }
+});
+
+test('llms.txt sums up the site for AI assistants, and every link in it is a real page', () => {
+  const txt = pages.llmsTxt(BASE);
+  assert.match(txt, /^# Flipit Free\n\n> Free online file converter/);
+  for (const h of ['PDF tools', 'Popular conversions', 'Guides', 'About']) assert.match(txt, new RegExp(`^## ${h}$`, 'm'));
+  const links = [...txt.matchAll(/\]\((https:\/\/example\.test[^)]*)\)/g)].map((m) => m[1].slice(BASE.length));
+  assert.ok(links.length > 50, `only ${links.length} links`);
+  const known = new Set(pages.allPaths());
+  for (const p of links) assert.ok(known.has(p), `${p} is not a page`);
+  assert.doesNotMatch(txt, /<[a-z]|&[a-z]+;/, 'plain text, no HTML');
+});
+
+test('the footer uses h2 headings and the home page features have a heading above them', () => {
+  const html = pages.homePage(BASE);
+  const footer = html.slice(html.indexOf('<footer'));
+  assert.doesNotMatch(footer, /<h4>/);
+  assert.match(footer, /<h2>PDF tools<\/h2>/);
+  assert.match(html, /<h2 class="sr-only" id="why-h">Why Flipit Free<\/h2>/);
+  assert.ok(html.indexOf('class="hero') > html.indexOf('<main id="main">'), 'the hero (and its H1) is inside <main>');
 });

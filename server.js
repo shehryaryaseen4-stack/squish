@@ -594,6 +594,7 @@ app.get('/ads.txt', (_req, res) => {
   if (!txt) return res.status(404).type('text/plain').send('Not found');
   res.set('Cache-Control', 'public, max-age=86400').type('text/plain').send(txt);
 });
+app.get('/llms.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(pages.llmsTxt(baseOf(req))));
 app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(pages.robots(baseOf(req))));
 
 app.use((req, res, next) => {
